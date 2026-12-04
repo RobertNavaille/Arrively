@@ -205,19 +205,8 @@ export default function MyDay() {
   nativeRestRef.current = nativeRest;
   const daySwipe = useSideSwipe(nativeRestRef, (dir) => goToRef.current(Math.min(Math.max(indexRef.current + dir, 0), daysRef.current.length - 1)));
   const weekSwipe = useSideSwipe(nativeRestRef, (dir) => goToWeekRef.current(Math.floor(indexRef.current / 7) + dir));
-  // Floating over the bottom of the sheet (both heights): the day's trip info, centred; the stops scroll under it.
-  // In Apple's sheet it sits just clear of the home indicator. (Optimize is in the header, under the day.)
-  // The day's trip info, floating over the bottom of the sheet (both heights), centred; the stops scroll under it.
-  // As far from the sheet's bottom as from its sides (half the room left beside it).
-  const [pillW, setPillW] = useState(0);
-  const sideGap = pillW ? Math.max(space[1], Math.round((width - pillW) / 2)) : space[3];
-  const optimize = stats ? (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: NATIVE_CHROME ? sideGap : space[6] + bottomInset, alignItems: 'center' }}>
-      <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w !== pillW) setPillW(w); }}>
-        <TripPill stats={stats} sheetUp={sheetOpen} />
-      </View>
-    </View>
-  ) : null;
+  // (The day's trip info is at the top of the list, in a light gray container: nothing floats over the sheet.)
+  const optimize = null;
   // Today's route can be optimized (two or more stops still to order): the header's Optimize opens Optimize route.
   const todayRoute = isToday ? route : undefined;
   const optimizeToday = !!todayRoute && todayRoute.status !== 'completed'
@@ -281,7 +270,6 @@ export default function MyDay() {
           />
         </View>
         {error ? <Text style={[type.caption, { color: color.danger, paddingHorizontal: space[4], paddingBottom: space[2] }]}>{error}</Text> : null}
-        <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: color.divider }} />
 
         {/* Day pages: swipe sideways for the next or previous day. One white sheet: heading and list. */}
         <View style={{ flex: 1, backgroundColor: SHEET_FILL }} {...daySwipe}>
@@ -321,7 +309,7 @@ export default function MyDay() {
                 <View style={{ width, height: pagerH || undefined }}>
                   <DayPanel route={r} isToday={todayPage} driver={todayPage ? pos : null}
                     stats={i === index ? stats : straightStats(r, null)}
-                    loading={loading} onOpenStop={(st) => openOverSchedule(router, `/stop/${st.id}`)} bottomPad={TOOLBAR_H + space[6] + bottomInset}
+                    loading={loading} onOpenStop={(st) => openOverSchedule(router, `/stop/${st.id}`)} bottomPad={space[6] + bottomInset}
                     open={sheetOpen} onAtTop={i === index ? (v) => { pageAtTop.current = v; } : undefined}
                     onStart={startDriving} onOpenTrip={() => openOverSchedule(router, '/trip')}
                     profile={profile} />
@@ -456,10 +444,10 @@ function TripInfo({ stats, size }: { stats: DayStats; size: number }) {
 }
 
 /**
- * The day's trip info as a pill: each number with its small label beside it, three across (drive time, miles, stops).
- * Filled with Apple's see-through system fill (as Maps' containers): it adapts to the sheet, glass or solid.
+ * The day's trip info at the top of the list: a light gray rounded container, inset, with each number and its
+ * label beside it, spread across its width (drive time at the left, stops at the right).
  */
-function TripPill({ stats, sheetUp }: { stats: DayStats; sheetUp: boolean }) {
+function TripPill({ stats }: { stats: DayStats }) {
   const mi = miles(stats.meters);
   const items = [
     stats.min < 60 ? { value: String(stats.min), label: 'minutes' } : { value: `${Math.floor(stats.min / 60)}:${String(stats.min % 60).padStart(2, '0')}`, label: 'hours' },
@@ -467,19 +455,14 @@ function TripPill({ stats, sheetUp }: { stats: DayStats; sheetUp: boolean }) {
     { value: String(stats.stops), label: stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops' },
   ];
   return (
-    <View accessible accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}>
-      {/* Liquid Glass, regular. Light mode tint: white 40% with the sheet down (over the glass sheet), gray 10% with
-          it up (over the solid one). Dark mode: untinted. */}
-      <FloatingSurface glass lightTint={sheetUp ? 'rgba(142, 142, 147, 0.1)' : 'rgba(255, 255, 255, 0.4)'}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 24, paddingVertical: 18, paddingHorizontal: 32, borderRadius: 999 }}>
-        {/* Each number with its label beside it, on the text's baseline. */}
-        {items.map((it) => (
-          <Text key={it.label} maxFontSizeMultiplier={1.3}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 24, lineHeight: 28, color: color.ink, fontVariant: ['tabular-nums'] }}>{it.value}</Text>
-            <Text style={{ fontFamily: font.medium, fontSize: 17, color: color.inkMuted }}>{` ${it.label}`}</Text>
-          </Text>
-        ))}
-      </FloatingSurface>
+    <View accessible accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
+      style={styles.tripInfo}>
+      {items.map((it) => (
+        <Text key={it.label} maxFontSizeMultiplier={1.3}>
+          <Text style={{ fontFamily: font.semibold, fontSize: 20, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] }}>{it.value}</Text>
+          <Text style={{ fontFamily: font.medium, fontSize: 17, color: color.inkMuted }}>{` ${it.label}`}</Text>
+        </Text>
+      ))}
     </View>
   );
 }
@@ -523,8 +506,8 @@ function DayPanel({ route, isToday, driver, stats, onOpenStop, loading, bottomPa
     <ScrollView ref={scrollRef} style={[{ flex: 1 }, open ? sheetTouch.listOpen : sheetTouch.listShut]} scrollEnabled={open || Platform.OS === 'web'}
       contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}
       scrollEventThrottle={16} onScroll={(e) => onAtTop?.(e.nativeEvent.contentOffset.y <= 0)}>
-      {/* (The day's trip info floats over the bottom of the sheet: TripPill.) */}
-      <View style={{ height: space[4] }} />
+      {/* The day's trip info, at the top of the list in a light gray container. */}
+      {stats ? <TripPill stats={stats} /> : <View style={{ height: space[4] }} />}
       {!stops.length ? (
         <View style={{ alignItems: 'center', paddingVertical: space[6], paddingHorizontal: space[6], gap: space[2] }}>
           <Icon name="route" size={28} color={color.inkMuted} />
@@ -728,6 +711,8 @@ const styles = StyleSheet.create({
   // The route's line, from the next stop down to the stops after it.
   line: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.divider },
   nextDot: { marginTop: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: color.action, borderWidth: 4, borderColor: color.brandTint },
+  // The trip info's container: light gray (Apple's fill), rounded, inset from the sheet's edges.
+  tripInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space[4], marginTop: space[4], marginBottom: 20, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 18, backgroundColor: color.fill },
   routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
   // Apple's grouped lists: the label above a container, and the container, inset on the gray.
   groupLabel: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, textTransform: 'uppercase', color: color.inkMuted, paddingHorizontal: space[4], paddingBottom: space[2] },
