@@ -21,6 +21,7 @@ import { FloatingSurface } from '../src/ui/FloatingSurface';
 import { NATIVE_CHROME } from '../src/ui/nativeChrome';
 import { publishDaySheet, useDaySheetOnTop } from '../src/lib/sheetPortal';
 import { FullWindowOverlay } from 'react-native-screens';
+import { BlurView } from 'expo-blur';
 import { openOverSchedule, takePendingScreen } from '../src/lib/scheduleNav';
 import { RouteMap } from '../src/ui/RouteMap';
 import { RowMenuHost } from '../src/ui/RowMenu';
@@ -516,9 +517,9 @@ function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null
 type TripAction = { label: string; onPress: () => void };
 
 /**
- * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges), in Liquid Glass
- * (the stops blur as they pass under it; a blur material before iOS 26), the same whether the sheet is down or
- * pulled up. It never moves.
+ * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges). As in Apple
+ * Maps' directions card: the sheet's own frosted material with Apple's gray fill over it, no shadow, so it reads
+ * as part of the sheet (the stops blur as they pass under it). The same down or pulled up; it never moves.
  */
 function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   stats: DayStats | null; action: TripAction | null; radius: number; onHeight: (h: number) => void;
@@ -527,8 +528,9 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* Light mode: a light gray tint (Apple's system gray at 20%); dark mode: untinted. */}
-      <FloatingSurface glass lightTint="rgba(142, 142, 147, 0.2)" style={layer} />
+      <BlurView tint="systemMaterial" intensity={100} style={[layer, { overflow: 'hidden' }]}>
+        <View style={{ flex: 1, backgroundColor: color.fill }} />
+      </BlurView>
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
   );
