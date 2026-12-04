@@ -184,7 +184,8 @@ export default function MyDay() {
   const [stopBottom, setStopBottom] = useState(0);
   const [cardH, setCardH] = useState(0);
   const fitH = !NATIVE_CHROME || !headH ? 0
-    : stopBottom && cardH ? 14 + headH + stopBottom + cardH + space[4]
+    // (8pt more between the next stop and the card, so the card doesn't crowd it.)
+    : stopBottom && cardH ? 14 + headH + stopBottom + space[2] + cardH + space[4]
     : cardBottom ? 14 + headH + cardBottom + space[4] : 0;
   const restTop = fitH ? Math.round(Math.min(Math.max(screenH - fitH, openTop + 120), screenH * 0.75)) : Math.round(screenH * 0.47);
   const travel = Math.max(0, restTop - openTop);
@@ -627,7 +628,7 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
               {/* No label: the next stop and the stops below read as one route, its line running from this dot
                   down through the stops' dots, unbroken. */}
               <View onLayout={(e) => { const l = e.nativeEvent.layout; onStopBottom?.(Math.round(TOP_ROOM + l.y + l.height)); }}
-                style={[styles.group, { padding: space[4], marginBottom: upcoming.length || card ? 0 : space[6], flexDirection: 'row', gap: space[3] }]}>
+                style={[styles.group, { padding: space[4], paddingTop: 0, marginBottom: upcoming.length || card ? 0 : space[6], flexDirection: 'row', gap: space[3] }]}>
                 <View style={{ width: 20, alignItems: 'center', marginBottom: -space[4] }} importantForAccessibility="no-hide-descendants">
                   <View style={[styles.nextDot, { marginTop: 4 }]} />
                   {upcoming.length || card ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }, card ? { marginBottom: space[2] } : null]} /> : null}
