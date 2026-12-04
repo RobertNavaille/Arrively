@@ -530,7 +530,7 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
       {/* Light mode: a light shadow, drawn outside the card only (the frosted card shows what's behind it). */}
-      {dark ? null : <View pointerEvents="none" style={[layer, { boxShadow: '0px 4px 16px rgba(0, 0, 0, 0.08)' }]} />}
+      {dark ? null : <View pointerEvents="none" style={[layer, { boxShadow: '0px 4px 16px rgba(0, 0, 0, 0.16)' }]} />}
       {/* Dark mode: Apple's gray fill on the material; light mode: white at 50%. */}
       <BlurView tint="systemMaterial" intensity={100} style={[layer, { overflow: 'hidden' }]}>
         <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(255, 255, 255, 0.5)' }} />
