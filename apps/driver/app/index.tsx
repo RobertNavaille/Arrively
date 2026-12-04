@@ -249,7 +249,7 @@ export default function MyDay() {
   const sheetOnTop = useDaySheetOnTop();
   const pinnedCard = pinned ? (
     <PinnedTripCard stats={stats} radius={screenCorner ? Math.max(radius.lg, screenCorner - space[4]) : radius.lg}
-      action={tripAction} open={sheetOpen} onHeight={(h) => { if (Math.abs(h - cardH) > 1) setCardH(h); }} />
+      action={tripAction} onHeight={(h) => { if (Math.abs(h - cardH) > 1) setCardH(h); }} />
   ) : null;
   // Today's route can be optimized (two or more stops still to order): the header's Optimize opens Optimize route.
   const todayRoute = isToday ? route : undefined;
@@ -516,24 +516,19 @@ function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null
 type TripAction = { label: string; onPress: () => void };
 
 /**
- * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges). It never moves;
- * only its fill fades: gray with the sheet down, white with its shadow once pulled up.
+ * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges), on its gray fill
+ * whether the sheet is down or pulled up. It never moves.
  */
-function PinnedTripCard({ stats, action, radius: r, open, onHeight }: {
-  stats: DayStats | null; action: TripAction | null; radius: number; open: boolean; onHeight: (h: number) => void;
+function PinnedTripCard({ stats, action, radius: r, onHeight }: {
+  stats: DayStats | null; action: TripAction | null; radius: number; onHeight: (h: number) => void;
 }) {
-  const up = useRef(new Animated.Value(open ? 1 : 0)).current;
-  useEffect(() => {
-    Animated.timing(up, { toValue: open ? 1 : 0, duration: 220, useNativeDriver: true }).start();
-  }, [open, up]);
   const layer = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: r };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* The white card's shadow (fades in), a solid base, and the gray fill over it (fades out). */}
-      <Animated.View style={[layer, { backgroundColor: color.surface, opacity: up }, shadow.float]} />
+      {/* A solid base (the stops pass under the card), the gray fill over it. */}
       <View style={[layer, { backgroundColor: color.surface }]} />
-      <Animated.View style={[layer, { backgroundColor: color.fill, opacity: Animated.subtract(1, up) }]} />
+      <View style={[layer, { backgroundColor: color.fill }]} />
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
   );
