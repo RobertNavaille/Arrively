@@ -583,9 +583,11 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
               {card ?? null}
             </>
           ) : null}
-          {/* The stops (today: the ones after it) in one container, the route's line running through their dots. */}
+          {/* The stops (today: the ones after it) in one container, the route's line running through their dots.
+              With the sheet down and the trip card in the list, only the next stop and the card show: the rest
+              (and the stops done) appear once the sheet is pulled up. */}
           {(() => {
-            const list = current ? upcoming : stops.filter((s) => !isDone(s) || !isToday);
+            const list = card ? [] : current ? upcoming : stops.filter((s) => !isDone(s) || !isToday);
             if (!list.length) return null;
             return (
               <>
@@ -601,7 +603,7 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
             );
           })()}
           {/* Today: the stops done, in gray. */}
-          {isToday && done.length ? (
+          {isToday && done.length && !card ? (
             <>
               <Text style={styles.groupLabel}>Done · {done.length}</Text>
               <View style={styles.group}>
