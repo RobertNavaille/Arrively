@@ -535,6 +535,8 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
       {/* Light mode: Liquid Glass (regular) with a white tint at 30% (before iOS 26: Apple's thin material with
           the same tint). Dark mode: the sheet's standard material with Apple's gray fill. */}
+      {/* Light mode: a slight shadow, drawn outside the card only (so it doesn't show through the glass). */}
+      {dark ? null : <View pointerEvents="none" style={[layer, { boxShadow: '0px 2px 10px rgba(0, 0, 0, 0.08)' }]} />}
       {!dark && GLASS ? (
         <GlassView glassEffectStyle="regular" tintColor="rgba(255, 255, 255, 0.3)" style={[layer, { overflow: 'hidden' }]} />
       ) : (
