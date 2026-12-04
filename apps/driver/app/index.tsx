@@ -222,10 +222,13 @@ export default function MyDay() {
   // height), the sheet itself 8pt in from the screen's edges while it rests. Web: the drawn sheet's corners.
   const screenCorner = safeTop >= 62 ? 62 : safeTop >= 59 ? 55 : safeTop >= 47 ? 47 : safeTop >= 44 ? 39 : 0;
   const cardRadius = NATIVE_CHROME && screenCorner ? Math.max(radius.lg, screenCorner - (sheetOpen ? 0 : 8) - space[3]) : radius.lg;
-  const optimize = stats || tripStop ? (
-    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset} radius={cardRadius}
-      action={tripStop && todayPhase === 'next' ? { label: 'Start driving', onPress: () => startDriving(tripStop, { min: todayLegMin, meters: todayLegM }) }
-        : tripStop ? { label: 'Open trip', onPress: () => openOverSchedule(router, '/trip') } : null} />
+  const tripAction = tripStop && todayPhase === 'next' ? { label: 'Start driving', onPress: () => startDriving(tripStop, { min: todayLegMin, meters: todayLegM }) }
+    : tripStop ? { label: 'Open trip', onPress: () => openOverSchedule(router, '/trip') } : null;
+  // With the sheet down, today's card is part of the list (under the next stop, on a light gray fill: DayPanel);
+  // pulled up (or on a day without a drive), it floats over the bottom.
+  const cardInList = !sheetOpen && !!tripStop;
+  const optimize = (stats || tripStop) && !cardInList ? (
+    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset} radius={cardRadius} action={tripAction} />
   ) : null;
   // Today's route can be optimized (two or more stops still to order): the header's Optimize opens Optimize route.
   const todayRoute = isToday ? route : undefined;
@@ -305,7 +308,7 @@ export default function MyDay() {
             // a day. Only the day on screen and its neighbours draw their list.
             initialNumToRender={days.length}
             windowSize={days.length * 2}
-            extraData={{ index, routeFor, loading, sheetOpen, stats, pos, todayLegMin, todayLegM }}
+            extraData={{ index, routeFor, loading, sheetOpen, stats, pos, todayLegMin, todayLegM, todayPhase }}
             onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h && h !== pagerH) setPagerH(h); }}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             showsHorizontalScrollIndicator={false}
@@ -332,6 +335,7 @@ export default function MyDay() {
                     loading={loading} onOpenStop={(st) => openOverSchedule(router, `/stop/${st.id}`)} bottomPad={170 + bottomInset}
                     open={sheetOpen} onAtTop={i === index ? (v) => { pageAtTop.current = v; } : undefined}
                     leg={todayPage ? { min: todayLegMin, meters: todayLegM } : null}
+                    card={todayPage && cardInList ? <TripCardBody stats={i === index ? stats : straightStats(r, null)} action={tripAction} inList /> : null}
                     profile={profile} />
                 </View>
               );
@@ -467,22 +471,31 @@ function TripInfo({ stats, size }: { stats: DayStats; size: number }) {
  * The trip card, floating over the bottom of the sheet: the day's trip info on one centred line (the drive time
  * a little larger, distance and stops after it in gray) and, today, the main action across its width.
  */
-function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null; action: { label: string; onPress: () => void } | null; bottom: number; radius: number }) {
-  const mi = stats ? miles(stats.meters) : 0;
+function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null; action: TripAction | null; bottom: number; radius: number }) {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[3], right: space[3], bottom }}>
-      <View style={[styles.tripCard, { borderRadius: r }, shadow.float]}>
-        {stats ? (
-          <Text accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
-            style={{ textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            <Text style={{ fontFamily: font.semibold, fontSize: 20, lineHeight: 26, color: color.ink }}>{fmtTripTime(stats.min)}</Text>
-            <Text style={{ fontFamily: font.regular, fontSize: 16, color: color.inkMuted }}>
-              {`  ·  ${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi  ·  ${stats.stops} ${stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops'}`}
-            </Text>
+      <TripCardBody stats={stats} action={action} radius={r} />
+    </View>
+  );
+}
+
+type TripAction = { label: string; onPress: () => void };
+
+/** The trip card's content: the info line and the action. Floating: white with a shadow. In the list: a light gray fill. */
+function TripCardBody({ stats, action, radius: r = 30, inList }: { stats: DayStats | null; action: TripAction | null; radius?: number; inList?: boolean }) {
+  const mi = stats ? miles(stats.meters) : 0;
+  return (
+    <View style={[styles.tripCard, { borderRadius: r }, inList ? styles.tripCardInList : shadow.float]}>
+      {stats ? (
+        <Text accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
+          style={{ textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <Text style={{ fontFamily: font.semibold, fontSize: 20, lineHeight: 26, color: color.ink }}>{fmtTripTime(stats.min)}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 16, color: color.inkMuted }}>
+            {`  ·  ${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi  ·  ${stats.stops} ${stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops'}`}
           </Text>
-        ) : null}
-        {action ? <Button icon="navigate" label={action.label} onPress={action.onPress} /> : null}
-      </View>
+        </Text>
+      ) : null}
+      {action ? <Button icon="navigate" label={action.label} onPress={action.onPress} /> : null}
     </View>
   );
 }
@@ -492,7 +505,7 @@ function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null
  * stops after it and the ones done; other days, the stops in order. The trip info is a ribbon at the
  * top: in line at first, then (pulled up) it stays put and floats over the stops as they scroll.
  */
-function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, profile }: {
+function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, card, profile }: {
   route: Route | undefined; isToday: boolean; onOpenStop: (s: Stop) => void; loading: boolean;
   bottomPad: number;
   /** The sheet is raised: the list scrolls (resting, a drag moves the sheet instead). */
@@ -501,6 +514,8 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
   onAtTop?: (atTop: boolean) => void;
   /** Today: the drive to the next stop (minutes and meters, when known). */
   leg: { min: number | null; meters: number | null } | null;
+  /** Today, with the sheet down: the trip card, in the list under the next stop. */
+  card?: ReactNode;
   profile: { name?: string | null; org_name?: string | null } | null | undefined;
 }) {
   const locks = useLocks();
@@ -544,7 +559,7 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
               <View style={[styles.group, { padding: space[4], marginBottom: upcoming.length ? 0 : space[6], flexDirection: 'row', gap: space[3] }]}>
                 <View style={{ width: 20, alignItems: 'center', marginBottom: -space[4] }} importantForAccessibility="no-hide-descendants">
                   <View style={[styles.nextDot, { marginTop: 4 }]} />
-                  {upcoming.length ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }]} /> : null}
+                  {upcoming.length && !card ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }]} /> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
@@ -564,6 +579,8 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
                 </View>
                 </View>
               </View>
+              {/* With the sheet down: the trip card, part of the list under the next stop. */}
+              {card ?? null}
             </>
           ) : null}
           {/* The stops (today: the ones after it) in one container, the route's line running through their dots. */}
@@ -576,7 +593,7 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
                 <View accessibilityRole="list" style={[styles.group, { marginBottom: space[6] }]}>
                   {list.map((s, i) => (
                     <StopMenu key={s.id} stop={s} day={route!.day} locked={locks.has(s.id)} onPress={() => onOpenStop(s)} seeThrough={NATIVE_CHROME}>
-                      <GroupedStopRow stop={s} first={i === 0} last={i === list.length - 1} joinTop={!!current} locked={locks.has(s.id)} />
+                      <GroupedStopRow stop={s} first={i === 0} last={i === list.length - 1} joinTop={!!current && !card} locked={locks.has(s.id)} />
                     </StopMenu>
                   ))}
                 </View>
@@ -728,6 +745,7 @@ const styles = StyleSheet.create({
   nextDot: { marginTop: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: color.action, borderWidth: 4, borderColor: color.brandTint },
   // The floating trip card: white, rounded, its info over its action.
   tripCard: { gap: 14, padding: space[4], backgroundColor: color.surface },
+  tripCardInList: { backgroundColor: color.fill, marginHorizontal: space[4], marginBottom: 20 },
   routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
   // Apple's grouped lists: the label above a container, and the container, inset on the gray.
   groupLabel: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, textTransform: 'uppercase', color: color.inkMuted, paddingHorizontal: space[4], paddingBottom: space[2] },
