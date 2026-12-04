@@ -22,6 +22,7 @@ import { NATIVE_CHROME } from '../src/ui/nativeChrome';
 import { publishDaySheet, useDaySheetOnTop } from '../src/lib/sheetPortal';
 import { FullWindowOverlay } from 'react-native-screens';
 import { BlurView } from 'expo-blur';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { openOverSchedule, takePendingScreen } from '../src/lib/scheduleNav';
 import { RouteMap } from '../src/ui/RouteMap';
 import { RowMenuHost } from '../src/ui/RowMenu';
@@ -30,6 +31,8 @@ import { useLocks } from '../src/lib/locks';
 import { takeWeekOptimized } from '../src/lib/weekPlan';
 import type { MapStop } from '../src/ui/RouteMap.types';
 import { color, font, radius, shadow, space, type } from '../src/ui/theme';
+
+const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -530,11 +533,15 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* Dark mode: Apple's gray fill on the sheet's material; light mode: a white tint at 30%. */}
-      {/* Light mode: Apple's thin material (more see-through); dark mode: the standard one. */}
-      <BlurView tint={dark ? 'systemMaterial' : 'systemThinMaterialLight'} intensity={100} style={[layer, { overflow: 'hidden' }]}>
-        <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(255, 255, 255, 0.3)' }} />
-      </BlurView>
+      {/* Light mode: Liquid Glass (regular) with a white tint at 30% (before iOS 26: Apple's thin material with
+          the same tint). Dark mode: the sheet's standard material with Apple's gray fill. */}
+      {!dark && GLASS ? (
+        <GlassView glassEffectStyle="regular" tintColor="rgba(255, 255, 255, 0.3)" style={[layer, { overflow: 'hidden' }]} />
+      ) : (
+        <BlurView tint={dark ? 'systemMaterial' : 'systemThinMaterialLight'} intensity={100} style={[layer, { overflow: 'hidden' }]}>
+          <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(255, 255, 255, 0.3)' }} />
+        </BlurView>
+      )}
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
   );
