@@ -189,6 +189,15 @@ export default function MyDay() {
   // The selected day's trip info (what's left of it): drive time, miles, stops, in a ribbon under the week strip.
   const { stats, line: dayLine } = useDayStats(route, isToday ? pos : null);
 
+  // Today's trip: the stop the driver is on, its step, and the drive to it (before starting). The next stop's
+  // card shows the drive; the floating trip card starts it.
+  const todayR = routeFor(dayKey(today));
+  const todayCurrent = todayR && todayR.status !== 'completed' ? currentStop(todayR) : undefined;
+  const todayPhase = !todayCurrent ? null : todayCurrent.status === 'en_route' ? 'onroute' : todayCurrent.status === 'arrived' ? 'arrived' : 'next';
+  const todayLeg = useRoadRoute(todayPhase === 'next' ? pos : null, todayPhase === 'next' && todayCurrent ? todayCurrent : null, todayR ? optionsOf(todayR) : {});
+  const todayLegM = todayLeg ? todayLeg.distanceM : pos && todayCurrent ? distanceM(pos, todayCurrent) : null;
+  const todayLegMin = todayLeg ? Math.max(1, Math.round(todayLeg.durationS / 60)) : todayLegM != null ? estimateDriveMin(todayLegM) : null;
+
   // Start driving: first the Share ETA sheet (who and where, the drive, Share ETA); Start trip there starts the drive.
   const startDriving = (stop: Stop, leg: { min: number | null; meters: number | null }) => router.push({
     pathname: '/share-eta',
@@ -205,8 +214,14 @@ export default function MyDay() {
   nativeRestRef.current = nativeRest;
   const daySwipe = useSideSwipe(nativeRestRef, (dir) => goToRef.current(Math.min(Math.max(indexRef.current + dir, 0), daysRef.current.length - 1)));
   const weekSwipe = useSideSwipe(nativeRestRef, (dir) => goToWeekRef.current(Math.floor(indexRef.current / 7) + dir));
-  // (The day's trip info is at the top of the list, in a light gray container: nothing floats over the sheet.)
-  const optimize = null;
+  // The trip card, hovering over the bottom of the sheet (the stops scroll under it): the day's trip info on one
+  // line and, today, Start driving across its width (Open trip once the drive is under way).
+  const tripStop = isToday ? todayCurrent : undefined;
+  const optimize = stats || tripStop ? (
+    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset}
+      action={tripStop && todayPhase === 'next' ? { label: 'Start driving', onPress: () => startDriving(tripStop, { min: todayLegMin, meters: todayLegM }) }
+        : tripStop ? { label: 'Open trip', onPress: () => openOverSchedule(router, '/trip') } : null} />
+  ) : null;
   // Today's route can be optimized (two or more stops still to order): the header's Optimize opens Optimize route.
   const todayRoute = isToday ? route : undefined;
   const optimizeToday = !!todayRoute && todayRoute.status !== 'completed'
@@ -270,6 +285,7 @@ export default function MyDay() {
           />
         </View>
         {error ? <Text style={[type.caption, { color: color.danger, paddingHorizontal: space[4], paddingBottom: space[2] }]}>{error}</Text> : null}
+        <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: color.divider }} />
 
         {/* Day pages: swipe sideways for the next or previous day. One white sheet: heading and list. */}
         <View style={{ flex: 1, backgroundColor: SHEET_FILL }} {...daySwipe}>
@@ -284,7 +300,7 @@ export default function MyDay() {
             // a day. Only the day on screen and its neighbours draw their list.
             initialNumToRender={days.length}
             windowSize={days.length * 2}
-            extraData={{ index, routeFor, loading, sheetOpen, stats, pos }}
+            extraData={{ index, routeFor, loading, sheetOpen, stats, pos, todayLegMin, todayLegM }}
             onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h && h !== pagerH) setPagerH(h); }}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
             showsHorizontalScrollIndicator={false}
@@ -307,11 +323,10 @@ export default function MyDay() {
               const todayPage = k === dayKey(today);
               return (
                 <View style={{ width, height: pagerH || undefined }}>
-                  <DayPanel route={r} isToday={todayPage} driver={todayPage ? pos : null}
-                    stats={i === index ? stats : straightStats(r, null)}
-                    loading={loading} onOpenStop={(st) => openOverSchedule(router, `/stop/${st.id}`)} bottomPad={space[6] + bottomInset}
+                  <DayPanel route={r} isToday={todayPage}
+                    loading={loading} onOpenStop={(st) => openOverSchedule(router, `/stop/${st.id}`)} bottomPad={170 + bottomInset}
                     open={sheetOpen} onAtTop={i === index ? (v) => { pageAtTop.current = v; } : undefined}
-                    onStart={startDriving} onOpenTrip={() => openOverSchedule(router, '/trip')}
+                    leg={todayPage ? { min: todayLegMin, meters: todayLegM } : null}
                     profile={profile} />
                 </View>
               );
@@ -444,25 +459,25 @@ function TripInfo({ stats, size }: { stats: DayStats; size: number }) {
 }
 
 /**
- * The day's trip info at the top of the list: a light gray rounded container, inset, with each number and its
- * label beside it, spread across its width (drive time at the left, stops at the right).
+ * The trip card, floating over the bottom of the sheet: the day's trip info on one centred line (the drive time
+ * a little larger, distance and stops after it in gray) and, today, the main action across its width.
  */
-function TripPill({ stats }: { stats: DayStats }) {
-  const mi = miles(stats.meters);
-  const items = [
-    stats.min < 60 ? { value: String(stats.min), label: 'minutes' } : { value: `${Math.floor(stats.min / 60)}:${String(stats.min % 60).padStart(2, '0')}`, label: 'hours' },
-    { value: mi < 10 ? mi.toFixed(1) : String(Math.round(mi)), label: 'miles' },
-    { value: String(stats.stops), label: stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops' },
-  ];
+function TripCard({ stats, action, bottom }: { stats: DayStats | null; action: { label: string; onPress: () => void } | null; bottom: number }) {
+  const mi = stats ? miles(stats.meters) : 0;
   return (
-    <View accessible accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
-      style={styles.tripInfo}>
-      {items.map((it) => (
-        <Text key={it.label} maxFontSizeMultiplier={1.3}>
-          <Text style={{ fontFamily: font.semibold, fontSize: 20, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] }}>{it.value}</Text>
-          <Text style={{ fontFamily: font.medium, fontSize: 17, color: color.inkMuted }}>{` ${it.label}`}</Text>
-        </Text>
-      ))}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: space[3], right: space[3], bottom }}>
+      <View style={[styles.tripCard, shadow.float]}>
+        {stats ? (
+          <Text accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
+            style={{ textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 20, lineHeight: 26, color: color.ink }}>{fmtTripTime(stats.min)}</Text>
+            <Text style={{ fontFamily: font.regular, fontSize: 16, color: color.inkMuted }}>
+              {`  ·  ${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi  ·  ${stats.stops} ${stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops'}`}
+            </Text>
+          </Text>
+        ) : null}
+        {action ? <Button icon="navigate" label={action.label} onPress={action.onPress} /> : null}
+      </View>
     </View>
   );
 }
@@ -472,14 +487,15 @@ function TripPill({ stats }: { stats: DayStats }) {
  * stops after it and the ones done; other days, the stops in order. The trip info is a ribbon at the
  * top: in line at first, then (pulled up) it stays put and floats over the stops as they scroll.
  */
-function DayPanel({ route, isToday, driver, stats, onOpenStop, loading, bottomPad, open, onAtTop, onStart, onOpenTrip, profile }: {
-  route: Route | undefined; isToday: boolean; driver: LatLng | null; stats: DayStats | null; onOpenStop: (s: Stop) => void; loading: boolean;
+function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, profile }: {
+  route: Route | undefined; isToday: boolean; onOpenStop: (s: Stop) => void; loading: boolean;
   bottomPad: number;
   /** The sheet is raised: the list scrolls (resting, a drag moves the sheet instead). */
   open: boolean;
   /** The day on screen: told whether its list is at the top. */
   onAtTop?: (atTop: boolean) => void;
-  onStart: (s: Stop, leg: { min: number | null; meters: number | null }) => void; onOpenTrip: () => void;
+  /** Today: the drive to the next stop (minutes and meters, when known). */
+  leg: { min: number | null; meters: number | null } | null;
   profile: { name?: string | null; org_name?: string | null } | null | undefined;
 }) {
   const locks = useLocks();
@@ -488,11 +504,8 @@ function DayPanel({ route, isToday, driver, stats, onOpenStop, loading, bottomPa
   const phase = !current ? null : current.status === 'en_route' ? 'onroute' : current.status === 'arrived' ? 'arrived' : 'next';
   const done = stops.filter(isDone);
   const upcoming = stops.filter((s) => !isDone(s) && s.id !== current?.id);
-  const options = route ? optionsOf(route) : {};
-  // The drive to the next stop (today, before starting it).
-  const leg = useRoadRoute(phase === 'next' ? driver : null, phase === 'next' && current ? current : null, options);
-  const legM = leg ? leg.distanceM : driver && current ? distanceM(driver, current) : null;
-  const legMin = leg ? Math.max(1, Math.round(leg.durationS / 60)) : legM != null ? estimateDriveMin(legM) : null;
+  const legM = leg?.meters ?? null;
+  const legMin = leg?.min ?? null;
   // Lowered, the list goes back to its top.
   const scrollRef = useRef<ScrollView>(null);
   useEffect(() => { if (!open) { scrollRef.current?.scrollTo({ y: 0, animated: false }); onAtTop?.(true); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -506,8 +519,8 @@ function DayPanel({ route, isToday, driver, stats, onOpenStop, loading, bottomPa
     <ScrollView ref={scrollRef} style={[{ flex: 1 }, open ? sheetTouch.listOpen : sheetTouch.listShut]} scrollEnabled={open || Platform.OS === 'web'}
       contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}
       scrollEventThrottle={16} onScroll={(e) => onAtTop?.(e.nativeEvent.contentOffset.y <= 0)}>
-      {/* The day's trip info, at the top of the list in a light gray container. */}
-      {stats ? <TripPill stats={stats} /> : <View style={{ height: space[4] }} />}
+      {/* Room above the first stop (the trip info is in the card floating over the bottom). */}
+      <View style={{ height: space[6] }} />
       {!stops.length ? (
         <View style={{ alignItems: 'center', paddingVertical: space[6], paddingHorizontal: space[6], gap: space[2] }}>
           <Icon name="route" size={28} color={color.inkMuted} />
@@ -544,9 +557,6 @@ function DayPanel({ route, isToday, driver, stats, onOpenStop, loading, bottomPa
                   {call ? <IconButton icon="phone" label={`Call ${current.customer_name}`} onPress={call} /> : null}
                   {message ? <IconButton icon="message" label={`Message ${current.customer_name}`} onPress={message} /> : null}
                 </View>
-                {phase === 'next'
-                  ? <Button label="Start driving" onPress={() => onStart(current, { min: legMin, meters: legM })} style={{ marginTop: space[4] }} />
-                  : <Button icon="navigate" label="Open trip" onPress={onOpenTrip} style={{ marginTop: space[4] }} />}
                 </View>
               </View>
             </>
@@ -711,8 +721,8 @@ const styles = StyleSheet.create({
   // The route's line, from the next stop down to the stops after it.
   line: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.divider },
   nextDot: { marginTop: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: color.action, borderWidth: 4, borderColor: color.brandTint },
-  // The trip info's container: light gray (Apple's fill), rounded, inset from the sheet's edges.
-  tripInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: space[4], marginTop: space[4], marginBottom: 20, paddingVertical: 14, paddingHorizontal: 20, borderRadius: 18, backgroundColor: color.fill },
+  // The floating trip card: white, rounded, its info over its action.
+  tripCard: { gap: 14, padding: space[4], borderRadius: 30, backgroundColor: color.surface },
   routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
   // Apple's grouped lists: the label above a container, and the container, inset on the gray.
   groupLabel: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, textTransform: 'uppercase', color: color.inkMuted, paddingHorizontal: space[4], paddingBottom: space[2] },
