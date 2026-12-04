@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Animated, AppState, FlatList, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions, type ViewStyle,
+  Animated, AppState, FlatList, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addDays, dayKey, distanceM, estimateDriveMin, miles, pathAhead, routeTotals } from '../src/lib/geo';
@@ -525,16 +525,13 @@ type TripAction = { label: string; onPress: () => void };
 function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   stats: DayStats | null; action: TripAction | null; radius: number; onHeight: (h: number) => void;
 }) {
-  const dark = useColorScheme() === 'dark';
   const layer = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: r };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* Light mode: a light shadow, drawn outside the card only (the frosted card shows what's behind it). */}
-      {dark ? null : <View pointerEvents="none" style={[layer, { boxShadow: '0px 4px 16px rgba(0, 0, 0, 0.16)' }]} />}
-      {/* Dark mode: Apple's gray fill on the material; light mode: white at 50%. */}
+      {/* Apple's gray fill on the sheet's material, light and dark. */}
       <BlurView tint="systemMaterial" intensity={100} style={[layer, { overflow: 'hidden' }]}>
-        <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(255, 255, 255, 0.5)' }} />
+        <View style={{ flex: 1, backgroundColor: color.fill }} />
       </BlurView>
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
