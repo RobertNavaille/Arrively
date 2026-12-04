@@ -530,10 +530,10 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* Apple's gray fill on the sheet's material; light mode a little lighter than Apple's (8% for 12%). */}
+      {/* Dark mode: Apple's gray fill on the sheet's material; light mode: a white tint at 30%. */}
       {/* Light mode: Apple's thin material (more see-through); dark mode: the standard one. */}
       <BlurView tint={dark ? 'systemMaterial' : 'systemThinMaterialLight'} intensity={100} style={[layer, { overflow: 'hidden' }]}>
-        <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(118, 118, 128, 0.08)' }} />
+        <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(255, 255, 255, 0.3)' }} />
       </BlurView>
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
