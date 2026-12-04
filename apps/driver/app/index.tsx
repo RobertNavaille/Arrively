@@ -173,7 +173,13 @@ export default function MyDay() {
     return sideSwipe(node, () => { touched.current = true; },
       (dir) => goToRef.current(Math.min(Math.max(indexRef.current + dir, 0), daysRef.current.length - 1)));
   }, []);
-  const restTop = Math.round(screenH * 0.47);
+  // iPhone, today's trip: the sheet rests just tall enough for the next stop and the trip card under it, the
+  // card as far from the sheet's bottom as from its sides. Measured: the header (Today, the day, the week strip)
+  // and, in the day's page, the bottom of the card; kept once known so other days rest at the same height.
+  const [headH, setHeadH] = useState(0);
+  const [cardBottom, setCardBottom] = useState(0);
+  const fitH = NATIVE_CHROME && headH && cardBottom ? 14 + headH + cardBottom + space[4] : 0;
+  const restTop = fitH ? Math.round(Math.min(Math.max(screenH - fitH, openTop + 120), screenH * 0.75)) : Math.round(screenH * 0.47);
   const travel = Math.max(0, restTop - openTop);
   const [sheetOpen, setSheetOpen] = useState(false);
   // How far the sheet is below its open position (0: fully up, `travel`: resting).
@@ -237,6 +243,7 @@ export default function MyDay() {
   const sheetBody = (
     <>
         {/* Today (as in Apple's Calendar) goes back to the current day; the day and date in the middle; + adds a stop. */}
+        <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h && h !== headH) setHeadH(h); }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], paddingTop: space[1] }}>
           <IconButton icon="calendar" label="Go to today" onPress={() => goTo(range.todayIndex)} />
           {/* The day, and under it Optimize (as Apple Maps' "Time and Options"): always in view. Today, with stops
@@ -294,6 +301,7 @@ export default function MyDay() {
         </View>
         {error ? <Text style={[type.caption, { color: color.danger, paddingHorizontal: space[4], paddingBottom: space[2] }]}>{error}</Text> : null}
         <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: color.divider }} />
+        </View>
 
         {/* Day pages: swipe sideways for the next or previous day. One white sheet: heading and list. */}
         <View style={{ flex: 1, backgroundColor: SHEET_FILL }} {...daySwipe}>
@@ -336,6 +344,7 @@ export default function MyDay() {
                     open={sheetOpen} onAtTop={i === index ? (v) => { pageAtTop.current = v; } : undefined}
                     leg={todayPage ? { min: todayLegMin, meters: todayLegM } : null}
                     card={todayPage && cardInList ? <TripCardBody stats={i === index ? stats : straightStats(r, null)} action={tripAction} inList /> : null}
+                    onCardBottom={i === index ? (b) => { if (Math.abs(b - cardBottom) > 1) setCardBottom(b); } : undefined}
                     profile={profile} />
                 </View>
               );
@@ -467,6 +476,9 @@ function TripInfo({ stats, size }: { stats: DayStats; size: number }) {
   );
 }
 
+/** Room above the day's first stop. */
+const TOP_ROOM = space[6];
+
 /**
  * The trip card, floating over the bottom of the sheet: the day's trip info on one centred line (the drive time
  * a little larger, distance and stops after it in gray) and, today, the main action across its width.
@@ -505,7 +517,7 @@ function TripCardBody({ stats, action, radius: r = 30, inList }: { stats: DaySta
  * stops after it and the ones done; other days, the stops in order. The trip info is a ribbon at the
  * top: in line at first, then (pulled up) it stays put and floats over the stops as they scroll.
  */
-function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, card, profile }: {
+function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, card, onCardBottom, profile }: {
   route: Route | undefined; isToday: boolean; onOpenStop: (s: Stop) => void; loading: boolean;
   bottomPad: number;
   /** The sheet is raised: the list scrolls (resting, a drag moves the sheet instead). */
@@ -516,6 +528,8 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
   leg: { min: number | null; meters: number | null } | null;
   /** Today, with the sheet down: the trip card, in the list under the next stop. */
   card?: ReactNode;
+  /** Where the card ends, from the top of the page (to fit the resting sheet to it). */
+  onCardBottom?: (bottom: number) => void;
   profile: { name?: string | null; org_name?: string | null } | null | undefined;
 }) {
   const locks = useLocks();
@@ -540,7 +554,7 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
       contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}
       scrollEventThrottle={16} onScroll={(e) => onAtTop?.(e.nativeEvent.contentOffset.y <= 0)}>
       {/* Room above the first stop (the trip info is in the card floating over the bottom). */}
-      <View style={{ height: space[6] }} />
+      <View style={{ height: TOP_ROOM }} />
       {!stops.length ? (
         <View style={{ alignItems: 'center', paddingVertical: space[6], paddingHorizontal: space[6], gap: space[2] }}>
           <Icon name="route" size={28} color={color.inkMuted} />
@@ -556,10 +570,10 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
             <>
               {/* No label: the next stop and the stops below read as one route, its line running from this dot
                   down through the stops' dots, unbroken. */}
-              <View style={[styles.group, { padding: space[4], marginBottom: upcoming.length ? 0 : space[6], flexDirection: 'row', gap: space[3] }]}>
+              <View style={[styles.group, { padding: space[4], marginBottom: upcoming.length || card ? 0 : space[6], flexDirection: 'row', gap: space[3] }]}>
                 <View style={{ width: 20, alignItems: 'center', marginBottom: -space[4] }} importantForAccessibility="no-hide-descendants">
                   <View style={[styles.nextDot, { marginTop: 4 }]} />
-                  {upcoming.length && !card ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }]} /> : null}
+                  {upcoming.length || card ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }, card ? { marginBottom: space[2] } : null]} /> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
@@ -572,6 +586,9 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
                     {phase === 'next' && legMin != null && legM != null ? (
                       <Text style={[type.body, { marginTop: 6 }]}><Text style={type.bodyStrong}>{legMin} min</Text>
                         <Text style={{ color: color.inkMuted }}> · {miles(legM).toFixed(1)} mi</Text></Text>
+                    ) : phase === 'next' ? (
+                      // The drive there is from where the driver is: not known until the phone gives a location.
+                      <Text style={[type.body, { marginTop: 6, color: color.inkMuted }]}>Drive time once your location is on</Text>
                     ) : null}
                   </View>
                   {call ? <IconButton icon="phone" label={`Call ${current.customer_name}`} onPress={call} /> : null}
@@ -580,7 +597,9 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
                 </View>
               </View>
               {/* With the sheet down: the trip card, part of the list under the next stop. */}
-              {card ?? null}
+              {card ? (
+                <View onLayout={(e) => { const l = e.nativeEvent.layout; onCardBottom?.(Math.round(TOP_ROOM + l.y + l.height)); }}>{card}</View>
+              ) : null}
             </>
           ) : null}
           {/* The stops (today: the ones after it) in one container, the route's line running through their dots.
@@ -747,7 +766,7 @@ const styles = StyleSheet.create({
   nextDot: { marginTop: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: color.action, borderWidth: 4, borderColor: color.brandTint },
   // The floating trip card: white, rounded, its info over its action.
   tripCard: { gap: 14, padding: space[4], backgroundColor: color.surface },
-  tripCardInList: { backgroundColor: color.fill, marginHorizontal: space[4], marginBottom: 20 },
+  tripCardInList: { backgroundColor: color.fill, marginHorizontal: space[4] },
   routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
   // Apple's grouped lists: the label above a container, and the container, inset on the gray.
   groupLabel: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, textTransform: 'uppercase', color: color.inkMuted, paddingHorizontal: space[4], paddingBottom: space[2] },
