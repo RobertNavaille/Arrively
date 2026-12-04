@@ -45,6 +45,8 @@ export interface DaySheetContent {
   body: ReactNode;
   /** Fixed over the bottom of the sheet (Optimize schedule). */
   overlay: ReactNode;
+  /** Drawn above the sheet, fixed to the screen (today's trip card): it stays put as the sheet moves. */
+  screenOverlay?: ReactNode;
   onOpenChange: (open: boolean) => void;
   /** The sheet's width: Apple's sheet is inset from the screen's edges at its lower height. */
   onWidth: (width: number) => void;

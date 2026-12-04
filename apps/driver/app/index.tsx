@@ -182,7 +182,7 @@ export default function MyDay() {
   const [stopBottom, setStopBottom] = useState(0);
   const [cardH, setCardH] = useState(0);
   const fitH = !NATIVE_CHROME || !headH ? 0
-    : stopBottom && cardH ? 14 + headH + stopBottom + cardH + space[3]
+    : stopBottom && cardH ? 14 + headH + stopBottom + cardH + space[4]
     : cardBottom ? 14 + headH + cardBottom + space[4] : 0;
   const restTop = fitH ? Math.round(Math.min(Math.max(screenH - fitH, openTop + 120), screenH * 0.75)) : Math.round(screenH * 0.47);
   const travel = Math.max(0, restTop - openTop);
@@ -237,14 +237,17 @@ export default function MyDay() {
     : tripStop ? { label: 'Open trip', onPress: () => openOverSchedule(router, '/trip') } : null;
   // With the sheet down, today's card is part of the list (under the next stop, on a light gray fill: DayPanel);
   // pulled up (or on a day without a drive), it floats over the bottom.
-  // iPhone: the card stays pinned to the bottom of Apple's sheet the whole time, so it doesn't jump as the sheet
-  // moves. Resting (the sheet fitted to it), it sits right under the next stop on its gray fill; pulled up, the
-  // stops come up from under it and it turns white and floats.
+  // iPhone, today: the card is drawn above Apple's sheet, fixed to the screen (16pt in from its edges, its corners
+  // following the screen's), so it never moves as the sheet does: only its fill changes, gray resting (the sheet
+  // fitted so it sits right under the next stop), white once pulled up. The stops slide up from under it.
   const pinned = NATIVE_CHROME && !!tripStop;
   const cardInList = !NATIVE_CHROME && !sheetOpen && !!tripStop;
-  const optimize = (stats || tripStop) && !cardInList ? (
-    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset} radius={cardRadius} action={tripAction}
-      muted={pinned && !sheetOpen} onHeight={(h) => { if (Math.abs(h - cardH) > 1) setCardH(h); }} />
+  const optimize = (stats || tripStop) && !cardInList && !pinned ? (
+    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset} radius={cardRadius} action={tripAction} />
+  ) : null;
+  const pinnedCard = pinned ? (
+    <TripCard stats={stats} bottom={space[4]} side={space[4]} radius={screenCorner ? Math.max(radius.lg, screenCorner - space[4]) : radius.lg}
+      action={tripAction} muted={!sheetOpen} onHeight={(h) => { if (Math.abs(h - cardH) > 1) setCardH(h); }} />
   ) : null;
   // Today's route can be optimized (two or more stops still to order): the header's Optimize opens Optimize route.
   const todayRoute = isToday ? route : undefined;
@@ -355,7 +358,6 @@ export default function MyDay() {
                     leg={todayPage ? { min: todayLegMin, meters: todayLegM } : null}
                     card={todayPage && cardInList ? <TripCardBody stats={i === index ? stats : straightStats(r, null)} action={tripAction} inList /> : null}
                     onCardBottom={i === index ? (b) => { if (Math.abs(b - cardBottom) > 1) setCardBottom(b); } : undefined}
-                    slot={todayPage && pinned && cardH ? cardH + space[3] : 0}
                     onStopBottom={i === index && todayPage ? (b) => { if (Math.abs(b - stopBottom) > 1) setStopBottom(b); } : undefined}
                     profile={profile} />
                 </View>
@@ -388,7 +390,7 @@ export default function MyDay() {
       {/* The day in a sheet over the map: Today, the day and Add stop, the week strip, and its stops.
           iPhone: Apple's own sheet (app/day-sheet.tsx); elsewhere the drawn one below. */}
       {NATIVE_CHROME ? (
-        <NativeDaySheet height={screenH} top={openTop} rest={travel} body={sheetBody} overlay={optimize}
+        <NativeDaySheet height={screenH} top={openTop} rest={travel} body={sheetBody} overlay={optimize} screenOverlay={pinnedCard}
           onOpenChange={setSheetOpen} onWidth={setSheetW} onFocus={onSheetFocus} atTop={pageAtTop} />
       ) : (
         <>
@@ -495,14 +497,14 @@ const TOP_ROOM = space[6];
  * The trip card, floating over the bottom of the sheet: the day's trip info on one centred line (the drive time
  * a little larger, distance and stops after it in gray) and, today, the main action across its width.
  */
-function TripCard({ stats, action, bottom, radius: r, muted, onHeight }: {
-  stats: DayStats | null; action: TripAction | null; bottom: number; radius: number;
+function TripCard({ stats, action, bottom, side = space[3], radius: r, muted, onHeight }: {
+  stats: DayStats | null; action: TripAction | null; bottom: number; side?: number; radius: number;
   /** Resting under the next stop: the gray fill (solid, so the stops passing under it don't show through). */
   muted?: boolean;
   onHeight?: (h: number) => void;
 }) {
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: space[3], right: space[3], bottom }}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: side, right: side, bottom }}
       onLayout={(e) => onHeight?.(Math.round(e.nativeEvent.layout.height))}>
       {muted ? (
         <View style={{ borderRadius: r, backgroundColor: color.surface }}>
@@ -539,7 +541,7 @@ function TripCardBody({ stats, action, radius: r = 30, inList, flush }: { stats:
  * stops after it and the ones done; other days, the stops in order. The trip info is a ribbon at the
  * top: in line at first, then (pulled up) it stays put and floats over the stops as they scroll.
  */
-function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, card, onCardBottom, slot = 0, onStopBottom, profile }: {
+function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTop, leg, card, onCardBottom, onStopBottom, profile }: {
   route: Route | undefined; isToday: boolean; onOpenStop: (s: Stop) => void; loading: boolean;
   bottomPad: number;
   /** The sheet is raised: the list scrolls (resting, a drag moves the sheet instead). */
@@ -552,9 +554,6 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
   card?: ReactNode;
   /** Where the card ends, from the top of the page (to fit the resting sheet to it). */
   onCardBottom?: (bottom: number) => void;
-  /** iPhone, today, resting: room kept under the next stop for the trip card pinned over the sheet's bottom (the
-   *  stops after it wait below, out of sight); pulled up, it closes and they slide up to the next stop. */
-  slot?: number;
   /** Where the next stop ends, from the top of the page (to fit the resting sheet to it and the card). */
   onStopBottom?: (bottom: number) => void;
   profile: { name?: string | null; org_name?: string | null } | null | undefined;
@@ -567,11 +566,6 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
   const upcoming = stops.filter((s) => !isDone(s) && s.id !== current?.id);
   const legM = leg?.meters ?? null;
   const legMin = leg?.min ?? null;
-  const gap = useRef(new Animated.Value(open ? 0 : slot)).current;
-  useEffect(() => {
-    if (open) Animated.timing(gap, { toValue: 0, duration: 260, useNativeDriver: false }).start();
-    else gap.setValue(slot);
-  }, [open, slot, gap]);
   // Lowered, the list goes back to its top.
   const scrollRef = useRef<ScrollView>(null);
   useEffect(() => { if (!open) { scrollRef.current?.scrollTo({ y: 0, animated: false }); onAtTop?.(true); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -606,7 +600,7 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
                 style={[styles.group, { padding: space[4], marginBottom: upcoming.length || card ? 0 : space[6], flexDirection: 'row', gap: space[3] }]}>
                 <View style={{ width: 20, alignItems: 'center', marginBottom: -space[4] }} importantForAccessibility="no-hide-descendants">
                   <View style={[styles.nextDot, { marginTop: 4 }]} />
-                  {upcoming.length || card || slot ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }, card || (slot && !open) ? { marginBottom: space[2] } : null]} /> : null}
+                  {upcoming.length || card ? <View style={[styles.routeLine, { flex: 1, marginTop: 4 }, card ? { marginBottom: space[2] } : null]} /> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
@@ -629,7 +623,6 @@ function DayPanel({ route, isToday, onOpenStop, loading, bottomPad, open, onAtTo
                 </View>
                 </View>
               </View>
-              {slot ? <Animated.View style={{ height: gap }} /> : null}
               {/* With the sheet down: the trip card, part of the list under the next stop. */}
               {card ? (
                 <View onLayout={(e) => { const l = e.nativeEvent.layout; onCardBottom?.(Math.round(TOP_ROOM + l.y + l.height)); }}>{card}</View>
@@ -813,15 +806,15 @@ const styles = StyleSheet.create({
  * iPhone: hands the day sheet's content to app/day-sheet.tsx and presents it
  * (Apple's sheet) over the map; it draws nothing here.
  */
-function NativeDaySheet({ height, top, rest, body, overlay, onOpenChange, onWidth, onFocus, atTop }: {
-  height: number; top: number; rest: number; body: ReactNode; overlay: ReactNode;
+function NativeDaySheet({ height, top, rest, body, overlay, screenOverlay, onOpenChange, onWidth, onFocus, atTop }: {
+  height: number; top: number; rest: number; body: ReactNode; overlay: ReactNode; screenOverlay: ReactNode;
   onOpenChange: (open: boolean) => void; onWidth: (width: number) => void; onFocus: () => void;
   atTop: { current: boolean };
 }) {
   const router = useRouter();
   // The latest content on every render (the sheet screen redraws from it).
   useEffect(() => {
-    publishDaySheet({ height, top, rest, body, overlay, onOpenChange, onWidth, onFocus, atTop });
+    publishDaySheet({ height, top, rest, body, overlay, screenOverlay, onOpenChange, onWidth, onFocus, atTop });
   });
   // Whenever the Schedule itself is on screen, the sheet goes up over it, unless a full screen is waiting
   // to open (see openOverSchedule): then that opens, and the sheet comes back when the driver returns.

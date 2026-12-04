@@ -1,6 +1,7 @@
 import { useFocusEffect, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 import { useDaySheetContent } from '../src/lib/sheetPortal';
 import { RowMenuHost } from '../src/ui/RowMenu';
 import { color } from '../src/ui/theme';
@@ -46,6 +47,9 @@ export default function DaySheet() {
   // Back on the sheet after a screen opened from it (a stop, Optimize schedule): the Schedule
   // lines its pages up again, as it does when it comes back into view itself.
   useFocusEffect(useCallback(() => { latest.current?.onFocus(); }, []));
+  // The card drawn above the sheet shows only while the sheet is the screen on top (not under Share ETA etc.).
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
 
   // The Schedule went away (signed out): close the sheet too.
   useEffect(() => {
@@ -73,6 +77,12 @@ export default function DaySheet() {
         {sheet.body}
         {sheet.overlay}
       </View>
+      {/* Above the sheet in a window of its own, fixed to the screen: it doesn't move as the sheet does. */}
+      {sheet.screenOverlay && focused ? (
+        <FullWindowOverlay>
+          <View style={{ flex: 1 }} pointerEvents="box-none">{sheet.screenOverlay}</View>
+        </FullWindowOverlay>
+      ) : null}
     </RowMenuHost>
   );
 }
