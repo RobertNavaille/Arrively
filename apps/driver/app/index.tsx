@@ -553,7 +553,14 @@ function TripCardBody({ stats, action, radius: r = 30, inList, bare }: { stats: 
           </Text>
         </Text>
       ) : null}
-      {action ? <Button icon="navigate" label={action.label} onPress={action.onPress} /> : null}
+      {action ? (bare ? (
+        // Drawn by hand: Apple's SwiftUI button doesn't draw in the card's window of its own (above the sheet).
+        <Pressable onPress={action.onPress} accessibilityRole="button" accessibilityLabel={action.label}
+          style={({ pressed }) => [styles.pinnedBtn, pressed && { opacity: 0.85 }]}>
+          <Icon name="navigate" size={18} color={color.onAction} />
+          <Text style={{ fontFamily: font.bold, fontSize: 16, color: color.onAction }} numberOfLines={1}>{action.label}</Text>
+        </Pressable>
+      ) : <Button icon="navigate" label={action.label} onPress={action.onPress} />) : null}
     </View>
   );
 }
@@ -814,6 +821,7 @@ const styles = StyleSheet.create({
   line: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.divider },
   nextDot: { marginTop: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: color.action, borderWidth: 4, borderColor: color.brandTint },
   // The floating trip card: white, rounded, its info over its action.
+  pinnedBtn: { height: 56, borderRadius: 28, backgroundColor: color.action, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2] },
   tripCard: { gap: 14, padding: space[4], backgroundColor: color.surface },
   tripCardInList: { backgroundColor: color.fill, marginHorizontal: space[4] },
   routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
