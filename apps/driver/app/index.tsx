@@ -19,7 +19,8 @@ import { AheadRow } from '../src/ui/TripParts';
 import { FadeIn } from '../src/ui/FadeIn';
 import { FloatingSurface } from '../src/ui/FloatingSurface';
 import { NATIVE_CHROME } from '../src/ui/nativeChrome';
-import { publishDaySheet } from '../src/lib/sheetPortal';
+import { publishDaySheet, useDaySheetOnTop } from '../src/lib/sheetPortal';
+import { FullWindowOverlay } from 'react-native-screens';
 import { openOverSchedule, takePendingScreen } from '../src/lib/scheduleNav';
 import { RouteMap } from '../src/ui/RouteMap';
 import { RowMenuHost } from '../src/ui/RowMenu';
@@ -245,9 +246,10 @@ export default function MyDay() {
   const optimize = (stats || tripStop) && !cardInList && !pinned ? (
     <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset} radius={cardRadius} action={tripAction} />
   ) : null;
+  const sheetOnTop = useDaySheetOnTop();
   const pinnedCard = pinned ? (
-    <TripCard stats={stats} bottom={space[4]} side={space[4]} radius={screenCorner ? Math.max(radius.lg, screenCorner - space[4]) : radius.lg}
-      action={tripAction} muted={!sheetOpen} onHeight={(h) => { if (Math.abs(h - cardH) > 1) setCardH(h); }} />
+    <PinnedTripCard stats={stats} radius={screenCorner ? Math.max(radius.lg, screenCorner - space[4]) : radius.lg}
+      action={tripAction} open={sheetOpen} onHeight={(h) => { if (Math.abs(h - cardH) > 1) setCardH(h); }} />
   ) : null;
   // Today's route can be optimized (two or more stops still to order): the header's Optimize opens Optimize route.
   const todayRoute = isToday ? route : undefined;
@@ -390,7 +392,7 @@ export default function MyDay() {
       {/* The day in a sheet over the map: Today, the day and Add stop, the week strip, and its stops.
           iPhone: Apple's own sheet (app/day-sheet.tsx); elsewhere the drawn one below. */}
       {NATIVE_CHROME ? (
-        <NativeDaySheet height={screenH} top={openTop} rest={travel} body={sheetBody} overlay={optimize} screenOverlay={pinnedCard}
+        <NativeDaySheet height={screenH} top={openTop} rest={travel} body={sheetBody} overlay={optimize}
           onOpenChange={setSheetOpen} onWidth={setSheetW} onFocus={onSheetFocus} atTop={pageAtTop} />
       ) : (
         <>
@@ -400,6 +402,12 @@ export default function MyDay() {
           {optimize}
         </>
       )}
+      {/* iPhone: today's trip card, above Apple's sheet in a window of its own, fixed to the screen. */}
+      {NATIVE_CHROME && pinnedCard && sheetOnTop ? (
+        <FullWindowOverlay>
+          <View style={StyleSheet.absoluteFill} pointerEvents="box-none">{pinnedCard}</View>
+        </FullWindowOverlay>
+      ) : null}
     </View>
     </RowMenuHost>
   );
@@ -497,31 +505,45 @@ const TOP_ROOM = space[6];
  * The trip card, floating over the bottom of the sheet: the day's trip info on one centred line (the drive time
  * a little larger, distance and stops after it in gray) and, today, the main action across its width.
  */
-function TripCard({ stats, action, bottom, side = space[3], radius: r, muted, onHeight }: {
-  stats: DayStats | null; action: TripAction | null; bottom: number; side?: number; radius: number;
-  /** Resting under the next stop: the gray fill (solid, so the stops passing under it don't show through). */
-  muted?: boolean;
-  onHeight?: (h: number) => void;
-}) {
+function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null; action: TripAction | null; bottom: number; radius: number }) {
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: side, right: side, bottom }}
-      onLayout={(e) => onHeight?.(Math.round(e.nativeEvent.layout.height))}>
-      {muted ? (
-        <View style={{ borderRadius: r, backgroundColor: color.surface }}>
-          <TripCardBody stats={stats} action={action} radius={r} inList flush />
-        </View>
-      ) : <TripCardBody stats={stats} action={action} radius={r} />}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: space[3], right: space[3], bottom }}>
+      <TripCardBody stats={stats} action={action} radius={r} />
     </View>
   );
 }
 
 type TripAction = { label: string; onPress: () => void };
 
+/**
+ * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges). It never moves;
+ * only its fill fades: gray with the sheet down, white with its shadow once pulled up.
+ */
+function PinnedTripCard({ stats, action, radius: r, open, onHeight }: {
+  stats: DayStats | null; action: TripAction | null; radius: number; open: boolean; onHeight: (h: number) => void;
+}) {
+  const up = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(up, { toValue: open ? 1 : 0, duration: 220, useNativeDriver: true }).start();
+  }, [open, up]);
+  const layer = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: r };
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
+      onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
+      {/* The white card's shadow (fades in), a solid base, and the gray fill over it (fades out). */}
+      <Animated.View style={[layer, { backgroundColor: color.surface, opacity: up }, shadow.float]} />
+      <View style={[layer, { backgroundColor: color.surface }]} />
+      <Animated.View style={[layer, { backgroundColor: color.fill, opacity: Animated.subtract(1, up) }]} />
+      <TripCardBody stats={stats} action={action} radius={r} bare />
+    </View>
+  );
+}
+
 /** The trip card's content: the info line and the action. Floating: white with a shadow. In the list: a light gray fill. */
-function TripCardBody({ stats, action, radius: r = 30, inList, flush }: { stats: DayStats | null; action: TripAction | null; radius?: number; inList?: boolean; flush?: boolean }) {
+function TripCardBody({ stats, action, radius: r = 30, inList, bare }: { stats: DayStats | null; action: TripAction | null; radius?: number; inList?: boolean; bare?: boolean }) {
   const mi = stats ? miles(stats.meters) : 0;
   return (
-    <View style={[styles.tripCard, { borderRadius: r }, inList ? styles.tripCardInList : shadow.float, flush && { marginHorizontal: 0 }]}>
+    <View style={[styles.tripCard, { borderRadius: r }, inList ? styles.tripCardInList : bare ? null : shadow.float, bare && { backgroundColor: 'transparent' }]}>
       {stats ? (
         <Text accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
           style={{ textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -806,15 +828,15 @@ const styles = StyleSheet.create({
  * iPhone: hands the day sheet's content to app/day-sheet.tsx and presents it
  * (Apple's sheet) over the map; it draws nothing here.
  */
-function NativeDaySheet({ height, top, rest, body, overlay, screenOverlay, onOpenChange, onWidth, onFocus, atTop }: {
-  height: number; top: number; rest: number; body: ReactNode; overlay: ReactNode; screenOverlay: ReactNode;
+function NativeDaySheet({ height, top, rest, body, overlay, onOpenChange, onWidth, onFocus, atTop }: {
+  height: number; top: number; rest: number; body: ReactNode; overlay: ReactNode;
   onOpenChange: (open: boolean) => void; onWidth: (width: number) => void; onFocus: () => void;
   atTop: { current: boolean };
 }) {
   const router = useRouter();
   // The latest content on every render (the sheet screen redraws from it).
   useEffect(() => {
-    publishDaySheet({ height, top, rest, body, overlay, screenOverlay, onOpenChange, onWidth, onFocus, atTop });
+    publishDaySheet({ height, top, rest, body, overlay, onOpenChange, onWidth, onFocus, atTop });
   });
   // Whenever the Schedule itself is on screen, the sheet goes up over it, unless a full screen is waiting
   // to open (see openOverSchedule): then that opens, and the sheet comes back when the driver returns.

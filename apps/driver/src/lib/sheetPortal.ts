@@ -45,8 +45,6 @@ export interface DaySheetContent {
   body: ReactNode;
   /** Fixed over the bottom of the sheet (Optimize schedule). */
   overlay: ReactNode;
-  /** Drawn above the sheet, fixed to the screen (today's trip card): it stays put as the sheet moves. */
-  screenOverlay?: ReactNode;
   onOpenChange: (open: boolean) => void;
   /** The sheet's width: Apple's sheet is inset from the screen's edges at its lower height. */
   onWidth: (width: number) => void;
@@ -58,6 +56,22 @@ export interface DaySheetContent {
 
 let dayContent: DaySheetContent | null = null;
 const dayListeners = new Set<() => void>();
+
+/** Whether the day sheet is the screen on top (nothing opened over it): the Schedule's card above it shows then. */
+let daySheetOnTop = false;
+const onTopListeners = new Set<() => void>();
+export function setDaySheetOnTop(v: boolean) {
+  if (daySheetOnTop === v) return;
+  daySheetOnTop = v;
+  onTopListeners.forEach((l) => l());
+}
+export function useDaySheetOnTop(): boolean {
+  return useSyncExternalStore(
+    (l) => { onTopListeners.add(l); return () => { onTopListeners.delete(l); }; },
+    () => daySheetOnTop,
+    () => daySheetOnTop,
+  );
+}
 
 export function publishDaySheet(next: DaySheetContent | null) {
   dayContent = next;
