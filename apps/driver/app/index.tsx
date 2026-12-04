@@ -533,12 +533,12 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* Light mode: Liquid Glass (regular) with a white tint at 30% (before iOS 26: Apple's thin material with
-          the same tint). Dark mode: the sheet's standard material with Apple's gray fill. */}
       {/* Light mode: a slight shadow, drawn outside the card only (so it doesn't show through the glass). */}
       {dark ? null : <View pointerEvents="none" style={[layer, { boxShadow: '0px 2px 10px rgba(0, 0, 0, 0.08)' }]} />}
-      {!dark && GLASS ? (
-        <GlassView glassEffectStyle="regular" tintColor="rgba(255, 255, 255, 0.3)" style={[layer, { overflow: 'hidden' }]} />
+      {/* Liquid Glass (regular): light mode with a white tint at 30%, dark mode untinted. Before iOS 26: Apple's
+          materials (light: the thin one with the same white tint; dark: the standard one with Apple's gray fill). */}
+      {GLASS ? (
+        <GlassView glassEffectStyle="regular" tintColor={dark ? undefined : 'rgba(255, 255, 255, 0.3)'} style={[layer, { overflow: 'hidden' }]} />
       ) : (
         <BlurView tint={dark ? 'systemMaterial' : 'systemThinMaterialLight'} intensity={100} style={[layer, { overflow: 'hidden' }]}>
           <View style={{ flex: 1, backgroundColor: dark ? color.fill : 'rgba(255, 255, 255, 0.3)' }} />
@@ -834,7 +834,8 @@ const styles = StyleSheet.create({
   pinnedBtn: { height: 56, borderRadius: 28, backgroundColor: color.action, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[2] },
   tripCard: { gap: 14, padding: space[4], backgroundColor: color.surface },
   tripCardInList: { backgroundColor: color.fill, marginHorizontal: space[4] },
-  routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
+  // Apple's tertiary label gray: as light as a divider in light mode, still visible on the dark sheet.
+  routeLine: { width: 2, borderRadius: 1, backgroundColor: color.controlBorder },
   // Apple's grouped lists: the label above a container, and the container, inset on the gray.
   groupLabel: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, textTransform: 'uppercase', color: color.inkMuted, paddingHorizontal: space[4], paddingBottom: space[2] },
   group: { backgroundColor: SHEET_FILL, overflow: 'hidden' },
