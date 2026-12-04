@@ -516,8 +516,9 @@ function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null
 type TripAction = { label: string; onPress: () => void };
 
 /**
- * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges), on its gray fill
- * whether the sheet is down or pulled up. It never moves.
+ * iPhone, today: the trip card fixed to the screen above Apple's sheet (16pt in from its edges), in Liquid Glass
+ * (the stops blur as they pass under it; a blur material before iOS 26), the same whether the sheet is down or
+ * pulled up. It never moves.
  */
 function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   stats: DayStats | null; action: TripAction | null; radius: number; onHeight: (h: number) => void;
@@ -526,9 +527,7 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      {/* A solid base (the stops pass under the card), the gray fill over it. */}
-      <View style={[layer, { backgroundColor: color.surface }]} />
-      <View style={[layer, { backgroundColor: color.fill }]} />
+      <FloatingSurface glass style={layer} />
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
   );
