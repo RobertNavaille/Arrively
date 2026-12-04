@@ -217,8 +217,13 @@ export default function MyDay() {
   // The trip card, hovering over the bottom of the sheet (the stops scroll under it): the day's trip info on one
   // line and, today, Start driving across its width (Open trip once the drive is under way).
   const tripStop = isToday ? todayCurrent : undefined;
+  // Its corners follow the sheet's, set in by the card's 12pt margin so the curves run side by side. iPhone:
+  // Apple's sheet's bottom corners follow the screen's (about 62pt on the newest, known by the status bar's
+  // height), the sheet itself 8pt in from the screen's edges while it rests. Web: the drawn sheet's corners.
+  const screenCorner = safeTop >= 62 ? 62 : safeTop >= 59 ? 55 : safeTop >= 47 ? 47 : safeTop >= 44 ? 39 : 0;
+  const cardRadius = NATIVE_CHROME && screenCorner ? Math.max(radius.lg, screenCorner - (sheetOpen ? 0 : 8) - space[3]) : radius.lg;
   const optimize = stats || tripStop ? (
-    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset}
+    <TripCard stats={stats} bottom={NATIVE_CHROME ? space[3] : space[3] + bottomInset} radius={cardRadius}
       action={tripStop && todayPhase === 'next' ? { label: 'Start driving', onPress: () => startDriving(tripStop, { min: todayLegMin, meters: todayLegM }) }
         : tripStop ? { label: 'Open trip', onPress: () => openOverSchedule(router, '/trip') } : null} />
   ) : null;
@@ -462,11 +467,11 @@ function TripInfo({ stats, size }: { stats: DayStats; size: number }) {
  * The trip card, floating over the bottom of the sheet: the day's trip info on one centred line (the drive time
  * a little larger, distance and stops after it in gray) and, today, the main action across its width.
  */
-function TripCard({ stats, action, bottom }: { stats: DayStats | null; action: { label: string; onPress: () => void } | null; bottom: number }) {
+function TripCard({ stats, action, bottom, radius: r }: { stats: DayStats | null; action: { label: string; onPress: () => void } | null; bottom: number; radius: number }) {
   const mi = stats ? miles(stats.meters) : 0;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[3], right: space[3], bottom }}>
-      <View style={[styles.tripCard, shadow.float]}>
+      <View style={[styles.tripCard, { borderRadius: r }, shadow.float]}>
         {stats ? (
           <Text accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
             style={{ textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
@@ -722,7 +727,7 @@ const styles = StyleSheet.create({
   line: { flex: 1, width: 2, marginTop: 4, backgroundColor: color.divider },
   nextDot: { marginTop: 5, width: 20, height: 20, borderRadius: 10, backgroundColor: color.action, borderWidth: 4, borderColor: color.brandTint },
   // The floating trip card: white, rounded, its info over its action.
-  tripCard: { gap: 14, padding: space[4], borderRadius: 30, backgroundColor: color.surface },
+  tripCard: { gap: 14, padding: space[4], backgroundColor: color.surface },
   routeLine: { width: 2, borderRadius: 1, backgroundColor: color.divider },
   // Apple's grouped lists: the label above a container, and the container, inset on the gray.
   groupLabel: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, letterSpacing: 0.2, textTransform: 'uppercase', color: color.inkMuted, paddingHorizontal: space[4], paddingBottom: space[2] },
