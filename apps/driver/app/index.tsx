@@ -527,7 +527,8 @@ function PinnedTripCard({ stats, action, radius: r, onHeight }: {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space[4], right: space[4], bottom: space[4] }}
       onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}>
-      <FloatingSurface glass style={layer} />
+      {/* Light mode: a light gray tint (Apple's system gray at 20%); dark mode: untinted. */}
+      <FloatingSurface glass lightTint="rgba(142, 142, 147, 0.2)" style={layer} />
       <TripCardBody stats={stats} action={action} radius={r} bare />
     </View>
   );
