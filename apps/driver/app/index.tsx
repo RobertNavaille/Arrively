@@ -558,8 +558,10 @@ function TripCardBody({ stats, action, radius: r = 30, inList, bare }: { stats: 
         <Text accessibilityLabel={`${fmtTripTime(stats.min)} driving, ${mi.toFixed(1)} miles, ${stats.stops} ${stats.left ? 'stops left' : stats.stops === 1 ? 'stop' : 'stops'}`}
           style={{ textAlign: 'center' }} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           <Text style={{ fontFamily: font.semibold, fontSize: 20, lineHeight: 26, color: color.ink }}>{fmtTripTime(stats.min)}</Text>
-          <Text style={{ fontFamily: font.regular, fontSize: 16, color: color.inkMuted }}>
-            {`  ·  ${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi  ·  ${stats.stops} ${stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops'}`}
+          {/* Distance and stops in the text color (the dots between stay gray). */}
+          <Text style={{ fontFamily: font.regular, fontSize: 16, color: color.ink }}>
+            <Text style={{ color: color.inkMuted }}>{'  ·  '}</Text>{`${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`}
+            <Text style={{ color: color.inkMuted }}>{'  ·  '}</Text>{`${stats.stops} ${stats.left ? 'left' : stats.stops === 1 ? 'stop' : 'stops'}`}
           </Text>
         </Text>
       ) : null}
