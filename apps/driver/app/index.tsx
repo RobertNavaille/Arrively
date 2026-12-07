@@ -265,7 +265,7 @@ export default function MyDay() {
         {/* Today (as in Apple's Calendar) goes back to the current day; the day and date in the middle; + adds a stop. */}
         <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h && h !== headH) setHeadH(h); }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[3], paddingTop: space[1] }}>
-          <IconButton icon="calendar" label="Go to today" onPress={() => goTo(range.todayIndex)} />
+          <IconButton icon="calendar" label="Go to today" size="compact" onPress={() => goTo(range.todayIndex)} />
           {/* The day, and under it Optimize (as Apple Maps' "Time and Options"): always in view. Today, with stops
               to reorder, it optimizes the route; otherwise the week. The date shows in the week strip. */}
           <View style={{ flex: 1, alignItems: 'center' }}>
@@ -276,7 +276,7 @@ export default function MyDay() {
               <Text style={{ fontFamily: font.medium, fontSize: 13, color: color.actionInk }}>{optimizeToday ? 'Optimize route' : 'Optimize schedule'}</Text>
             </Pressable>
           </View>
-          <IconButton icon="plus" label="Add stop" onPress={() => router.push('/new-stop')} />
+          <IconButton icon="plus" label="Add stop" size="compact" onPress={() => router.push('/new-stop')} />
         </View>
 
         {/* Week strip, Sunday to Saturday; swipe for the next or previous week. */}
